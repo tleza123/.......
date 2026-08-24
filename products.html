@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการสินค้า — NeonShop Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="icon" href="/assets/logo.jpg" type="image/jpeg">
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar-logo">⚡ NeonShop</div>
+      <div class="admin-sidebar-subtitle">Admin Panel</div>
+      <nav class="admin-nav">
+        <a href="/admin/products.html" class="active">
+          <span class="nav-icon">📦</span> จัดการสินค้า
+        </a>
+        <a href="/admin/orders.html">
+          <span class="nav-icon">📋</span> ดูออเดอร์
+        </a>
+        <a href="/" target="_blank">
+          <span class="nav-icon">🌐</span> ดูหน้าเว็บ
+        </a>
+        <a href="#" onclick="Auth.logout()">
+          <span class="nav-icon">🚪</span> ออกจากระบบ
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+      <div class="admin-header">
+        <h1 class="admin-title">📦 <span class="text-gradient">จัดการสินค้า</span></h1>
+        <button class="btn btn-primary" onclick="showAddForm()">
+          ➕ เพิ่มสินค้าใหม่
+        </button>
+      </div>
+
+      <!-- Add/Edit Product Form -->
+      <div class="admin-form-card hidden" id="product-form-card">
+        <h2 class="admin-form-title" id="form-title">
+          <span>➕</span> เพิ่มสินค้าใหม่
+        </h2>
+        <form id="product-form" onsubmit="handleProductSubmit(event)">
+          <input type="hidden" id="product-id">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">ชื่อสินค้า *</label>
+              <input type="text" class="form-input" id="p-name" placeholder="ชื่อสินค้า" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">หมวดหมู่</label>
+              <input type="text" class="form-input" id="p-category" placeholder="เช่น เสื้อผ้า, รองเท้า">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">ราคา (บาท) *</label>
+              <input type="number" class="form-input" id="p-price" placeholder="0" required min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">จำนวนในสต็อก</label>
+              <input type="number" class="form-input" id="p-stock" placeholder="0" min="0">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">URL รูปสินค้า *</label>
+            <input type="url" class="form-input" id="p-image" placeholder="https://..." required>
+            <div class="form-hint">แนะนำ: ใช้ Unsplash, Imgur, หรืออัปโหลดที่อื่นแล้วใส่ URL</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ไซส์ที่มี</label>
+            <input type="text" class="form-input" id="p-sizes" placeholder="S,M,L,XL หรือ Free Size (คั่นด้วย comma)">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">รายละเอียดสินค้า</label>
+            <textarea class="form-textarea" id="p-description" placeholder="รายละเอียดสินค้า..."></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">โปรโมชั่น</label>
+              <input type="text" class="form-input" id="p-promotion" placeholder="เช่น ลด 20%">
+            </div>
+            <div class="form-group">
+              <label class="form-label">ราคาโปร (บาท)</label>
+              <input type="number" class="form-input" id="p-promoPrice" placeholder="0" min="0">
+            </div>
+          </div>
+
+          <div style="display:flex;gap:var(--space-md);margin-top:var(--space-lg);">
+            <button type="submit" class="btn btn-primary" id="form-submit-btn">💾 บันทึก</button>
+            <button type="button" class="btn btn-ghost" onclick="hideForm()">ยกเลิก</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Products Table -->
+      <div class="data-table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>รูป</th>
+              <th>ชื่อสินค้า</th>
+              <th>หมวดหมู่</th>
+              <th>ราคา</th>
+              <th>โปรโมชั่น</th>
+              <th>ไซส์</th>
+              <th>สต็อก</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="products-table-body">
+            <tr>
+              <td colspan="8" style="text-align:center;padding:40px;color:var(--text-muted);">
+                กำลังโหลด...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/app.js"></script>
+
+  <script>
+    let allProducts = [];
+
+    // Check admin access
+    auth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        window.location.href = '/admin/';
+        return;
+      }
+      try {
+        const result = await API.checkAdmin(user.uid);
+        if (!result.isAdmin) {
+          Toast.error('ไม่มีสิทธิ์เข้าถึง');
+          window.location.href = '/admin/';
+          return;
+        }
+        loadProducts();
+      } catch (e) {
+        window.location.href = '/admin/';
+      }
+    });
+
+    async function loadProducts() {
+      try {
+        allProducts = await API.getProducts();
+        renderTable(allProducts);
+      } catch (error) {
+        console.error('Error loading products:', error);
+        document.getElementById('products-table-body').innerHTML = `
+          <tr><td colspan="8" style="text-align:center;color:var(--danger);padding:40px;">
+            ❌ โหลดข้อมูลไม่สำเร็จ — ตรวจสอบ API URL
+          </td></tr>
+        `;
+      }
+    }
+
+    function renderTable(products) {
+      const tbody = document.getElementById('products-table-body');
+      if (!products || products.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text-muted);">
+            ยังไม่มีสินค้า — กดปุ่ม "เพิ่มสินค้าใหม่" เพื่อเริ่มต้น
+          </td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = products.map(p => `
+        <tr>
+          <td>
+            <img src="${p.image}" alt="${p.name}" class="product-thumb"
+                 onerror="this.src='https://via.placeholder.com/50x50/131a2e/00d4ff?text=?'">
+          </td>
+          <td style="font-weight:600;max-width:200px;">${p.name}</td>
+          <td><span class="text-muted">${p.category || '-'}</span></td>
+          <td style="color:var(--neon-blue);font-weight:600;">฿${App.formatPrice(p.price)}</td>
+          <td>${p.promotion ? `<span style="color:#ff4081;font-size:0.85rem;">${p.promotion} (฿${App.formatPrice(p.promoPrice)})</span>` : '<span class="text-muted">-</span>'}</td>
+          <td><span class="text-sm text-muted">${p.sizes || '-'}</span></td>
+          <td>${p.stock}</td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-ghost btn-sm" onclick='editProduct(${JSON.stringify(p).replace(/'/g, "\\'")})'>✏️</button>
+              <button class="btn btn-ghost btn-sm" onclick="deleteProduct('${p.id}')" style="color:var(--danger);">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function showAddForm() {
+      document.getElementById('product-form-card').classList.remove('hidden');
+      document.getElementById('form-title').innerHTML = '<span>➕</span> เพิ่มสินค้าใหม่';
+      document.getElementById('product-form').reset();
+      document.getElementById('product-id').value = '';
+      document.getElementById('form-submit-btn').textContent = '💾 เพิ่มสินค้า';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function editProduct(product) {
+      document.getElementById('product-form-card').classList.remove('hidden');
+      document.getElementById('form-title').innerHTML = '<span>✏️</span> แก้ไขสินค้า';
+      document.getElementById('product-id').value = product.id;
+      document.getElementById('p-name').value = product.name || '';
+      document.getElementById('p-category').value = product.category || '';
+      document.getElementById('p-price').value = product.price || '';
+      document.getElementById('p-stock').value = product.stock || '';
+      document.getElementById('p-image').value = product.image || '';
+      document.getElementById('p-sizes').value = product.sizes || '';
+      document.getElementById('p-description').value = product.description || '';
+      document.getElementById('p-promotion').value = product.promotion || '';
+      document.getElementById('p-promoPrice').value = product.promoPrice || '';
+      document.getElementById('form-submit-btn').textContent = '💾 บันทึกการแก้ไข';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function hideForm() {
+      document.getElementById('product-form-card').classList.add('hidden');
+    }
+
+    async function handleProductSubmit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('form-submit-btn');
+      btn.disabled = true;
+      btn.textContent = '⏳ กำลังบันทึก...';
+
+      const productData = {
+        name: document.getElementById('p-name').value,
+        category: document.getElementById('p-category').value,
+        price: Number(document.getElementById('p-price').value),
+        stock: Number(document.getElementById('p-stock').value) || 0,
+        image: document.getElementById('p-image').value,
+        sizes: document.getElementById('p-sizes').value,
+        description: document.getElementById('p-description').value,
+        promotion: document.getElementById('p-promotion').value,
+        promoPrice: Number(document.getElementById('p-promoPrice').value) || ''
+      };
+
+      const productId = document.getElementById('product-id').value;
+
+      try {
+        if (productId) {
+          productData.id = productId;
+          await API.updateProduct(productData);
+          Toast.success('แก้ไขสินค้าสำเร็จ!');
+        } else {
+          await API.addProduct(productData);
+          Toast.success('เพิ่มสินค้าสำเร็จ!');
+        }
+
+        hideForm();
+        await loadProducts();
+      } catch (error) {
+        Toast.error('เกิดข้อผิดพลาด: ' + error.message);
+      }
+
+      btn.disabled = false;
+      btn.textContent = '💾 บันทึก';
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('ต้องการลบสินค้านี้?')) return;
+
+      try {
+        await API.deleteProduct(id);
+        Toast.success('ลบสินค้าแล้ว');
+        await loadProducts();
+      } catch (error) {
+        Toast.error('ลบไม่สำเร็จ: ' + error.message);
+      }
+    }
+  </script>
+</body>
+</html>

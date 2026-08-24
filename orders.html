@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ดูออเดอร์ — NeonShop Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="icon" href="/assets/logo.jpg" type="image/jpeg">
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar-logo">⚡ NeonShop</div>
+      <div class="admin-sidebar-subtitle">Admin Panel</div>
+      <nav class="admin-nav">
+        <a href="/admin/products.html">
+          <span class="nav-icon">📦</span> จัดการสินค้า
+        </a>
+        <a href="/admin/orders.html" class="active">
+          <span class="nav-icon">📋</span> ดูออเดอร์
+        </a>
+        <a href="/" target="_blank">
+          <span class="nav-icon">🌐</span> ดูหน้าเว็บ
+        </a>
+        <a href="#" onclick="Auth.logout()">
+          <span class="nav-icon">🚪</span> ออกจากระบบ
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+      <div class="admin-header">
+        <h1 class="admin-title">📋 <span class="text-gradient">ออเดอร์ทั้งหมด</span></h1>
+        <button class="btn btn-ghost btn-sm" onclick="loadOrders()">🔄 รีเฟรช</button>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid" id="order-stats">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">-</div>
+          <div class="stat-label">ออเดอร์ทั้งหมด</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-pending" style="color:var(--warning);">-</div>
+          <div class="stat-label">รอตรวจสอบ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-confirmed" style="color:var(--success);">-</div>
+          <div class="stat-label">ยืนยันแล้ว</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-revenue" style="color:var(--neon-blue);">-</div>
+          <div class="stat-label">ยอดขายรวม (บาท)</div>
+        </div>
+      </div>
+
+      <!-- Orders Table -->
+      <div class="data-table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>เลขออเดอร์</th>
+              <th>วันที่</th>
+              <th>สินค้า</th>
+              <th>ยอดรวม</th>
+              <th>สถานะ</th>
+              <th>สลิป</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="orders-table-body">
+            <tr>
+              <td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted);">
+                กำลังโหลด...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- Order Detail Modal -->
+  <div class="modal-overlay" id="order-modal">
+    <div class="modal" style="max-width:600px;">
+      <div class="modal-header">
+        <h3 id="modal-title">รายละเอียดออเดอร์</h3>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/app.js"></script>
+
+  <script>
+    let allOrders = [];
+
+    // Check admin access
+    auth.onAuthStateChanged(async (user) => {
+      if (!user) { window.location.href = '/admin/'; return; }
+      try {
+        const result = await API.checkAdmin(user.uid);
+        if (!result.isAdmin) { window.location.href = '/admin/'; return; }
+        loadOrders();
+      } catch (e) { window.location.href = '/admin/'; }
+    });
+
+    async function loadOrders() {
+      try {
+        allOrders = await API.getOrders();
+        renderOrders(allOrders);
+        updateStats(allOrders);
+      } catch (error) {
+        console.error('Error loading orders:', error);
+        document.getElementById('orders-table-body').innerHTML = `
+          <tr><td colspan="7" style="text-align:center;color:var(--danger);padding:40px;">
+            ❌ โหลดข้อมูลไม่สำเร็จ
+          </td></tr>
+        `;
+      }
+    }
+
+    function updateStats(orders) {
+      document.getElementById('stat-total').textContent = orders.length;
+      document.getElementById('stat-pending').textContent = orders.filter(o => o.status === 'pending').length;
+      document.getElementById('stat-confirmed').textContent = orders.filter(o => o.status === 'confirmed' || o.status === 'shipped').length;
+      const revenue = orders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+      document.getElementById('stat-revenue').textContent = App.formatPrice(revenue);
+    }
+
+    function renderOrders(orders) {
+      const tbody = document.getElementById('orders-table-body');
+      if (!orders || orders.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted);">
+            ยังไม่มีออเดอร์
+          </td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = orders.map((o, i) => {
+        const date = o.createdAt ? new Date(o.createdAt).toLocaleString('th-TH') : '-';
+        const itemCount = Array.isArray(o.items) ? o.items.reduce((s, item) => s + (item.quantity || 1), 0) : 0;
+        const statusBadge = getStatusBadge(o.status);
+
+        return `
+          <tr>
+            <td style="font-family:var(--font-display);font-size:0.85rem;font-weight:600;color:var(--neon-blue);">${o.orderId}</td>
+            <td class="text-sm text-muted">${date}</td>
+            <td>${itemCount} ชิ้น</td>
+            <td style="font-weight:600;">฿${App.formatPrice(o.totalAmount)}</td>
+            <td>${statusBadge}</td>
+            <td>
+              ${o.paymentSlipUrl ? `<a href="${o.paymentSlipUrl}" target="_blank" class="btn btn-ghost btn-sm">📸 ดูสลิป</a>` : '-'}
+            </td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-ghost btn-sm" onclick="viewOrder(${i})">👁️</button>
+                <select class="form-select" style="width:auto;padding:6px 30px 6px 10px;font-size:0.8rem;" onchange="updateStatus('${o.orderId}', this.value)">
+                  <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>รอตรวจสอบ</option>
+                  <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>ยืนยันแล้ว</option>
+                  <option value="shipped" ${o.status === 'shipped' ? 'selected' : ''}>จัดส่งแล้ว</option>
+                </select>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function getStatusBadge(status) {
+      const map = {
+        pending: '<span class="badge badge-status badge-pending">รอตรวจสอบ</span>',
+        confirmed: '<span class="badge badge-status badge-confirmed">ยืนยันแล้ว</span>',
+        shipped: '<span class="badge badge-status badge-shipped">จัดส่งแล้ว</span>'
+      };
+      return map[status] || `<span class="badge badge-status">${status}</span>`;
+    }
+
+    function viewOrder(index) {
+      const order = allOrders[index];
+      if (!order) return;
+
+      const addr = order.shippingAddress || {};
+      const date = order.createdAt ? new Date(order.createdAt).toLocaleString('th-TH') : '-';
+
+      document.getElementById('modal-title').textContent = `ออเดอร์ ${order.orderId}`;
+      document.getElementById('modal-content').innerHTML = `
+        <div style="margin-bottom:var(--space-lg);">
+          <div class="text-sm text-muted mb-sm">สั่งเมื่อ: ${date}</div>
+          ${getStatusBadge(order.status)}
+        </div>
+
+        <h4 style="font-size:0.9rem;margin-bottom:var(--space-sm);color:var(--text-secondary);">📦 สินค้า</h4>
+        <div class="order-detail-items">
+          ${(order.items || []).map(item => `
+            <div class="order-detail-item">
+              <img src="${item.image}" alt="${item.name}"
+                   onerror="this.src='https://via.placeholder.com/40x40/131a2e/00d4ff?text=?'">
+              <div style="flex:1;">
+                <div style="font-weight:600;font-size:0.9rem;">${item.name}</div>
+                <div class="text-sm text-muted">ไซส์: ${item.size} | x${item.quantity}</div>
+              </div>
+              <div style="font-weight:600;color:var(--neon-blue);">฿${App.formatPrice(item.price * item.quantity)}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div style="border-top:1px solid var(--border-color);padding-top:var(--space-md);margin-top:var(--space-md);">
+          <div class="summary-row summary-total">
+            <span>ยอดรวม</span>
+            <span>฿${App.formatPrice(order.totalAmount)}</span>
+          </div>
+        </div>
+
+        <div style="margin-top:var(--space-lg);">
+          <h4 style="font-size:0.9rem;margin-bottom:var(--space-sm);color:var(--text-secondary);">📍 ที่อยู่จัดส่ง</h4>
+          <div class="card-glass" style="padding:var(--space-md);">
+            <div style="font-weight:600;">${addr.name || '-'}</div>
+            <div class="text-sm text-muted">${addr.phone || '-'}</div>
+            <div class="text-sm" style="margin-top:4px;">${addr.address || '-'}, ${addr.zipcode || '-'}</div>
+          </div>
+        </div>
+
+        <div style="margin-top:var(--space-lg);">
+          <h4 style="font-size:0.9rem;margin-bottom:var(--space-sm);color:var(--text-secondary);">💳 การชำระเงิน</h4>
+          <div class="text-sm text-muted">เวลาที่โอน: ${order.transferTime || '-'}</div>
+          ${order.paymentSlipUrl ? `
+            <a href="${order.paymentSlipUrl}" target="_blank" class="btn btn-ghost btn-sm mt-sm">📸 ดูสลิปโอนเงิน</a>
+          ` : '<div class="text-sm text-muted">ไม่มีสลิป</div>'}
+        </div>
+      `;
+
+      document.getElementById('order-modal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('order-modal').classList.remove('active');
+    }
+
+    async function updateStatus(orderId, status) {
+      try {
+        await API.updateOrderStatus(orderId, status);
+        Toast.success(`อัพเดทสถานะเป็น "${status}" แล้ว`);
+        // Update local data
+        const order = allOrders.find(o => o.orderId === orderId);
+        if (order) order.status = status;
+        updateStats(allOrders);
+      } catch (error) {
+        Toast.error('อัพเดทไม่สำเร็จ');
+      }
+    }
+
+    // Close modal on overlay click
+    document.getElementById('order-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'order-modal') closeModal();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ชำระเงิน — NeonShop</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="/assets/logo.jpg" type="image/jpeg">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="/" class="navbar-logo">
+        <img src="/assets/logo.jpg" alt="NeonShop" style="border-radius:8px;">
+        <span class="logo-text">NeonShop</span>
+      </a>
+      <div class="navbar-nav" id="navbar-nav">
+        <a href="/">หน้าแรก</a>
+        <a href="/products.html">สินค้า</a>
+        <a href="/cart.html">ตะกร้า</a>
+      </div>
+      <div class="navbar-actions">
+        <a href="/cart.html" class="cart-icon">🛒<span class="cart-badge" id="cart-badge" style="display:none;">0</span></a>
+        <a href="/login.html" class="btn btn-primary btn-sm" id="nav-login-btn">เข้าสู่ระบบ</a>
+        <div class="hidden" id="nav-user-menu" style="display:flex;align-items:center;gap:10px;">
+          <span id="nav-user-name" class="text-sm" style="color:var(--text-secondary);"></span>
+          <button class="btn btn-ghost btn-sm" onclick="Auth.logout()">ออก</button>
+        </div>
+        <div class="menu-toggle" id="menu-toggle"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Checkout Page -->
+  <div class="page-content">
+    <div class="container">
+      <div class="section-header" style="padding-top:var(--space-xl);">
+        <h1 class="section-title">💳 <span class="text-gradient">ชำระเงิน</span></h1>
+      </div>
+
+      <div class="checkout-layout">
+        <!-- Left: Forms -->
+        <div id="checkout-forms">
+          <!-- 1. Address Section -->
+          <div class="checkout-section">
+            <h2 class="checkout-section-title">
+              <span class="icon">📍</span> ที่อยู่จัดส่ง
+            </h2>
+
+            <!-- Saved addresses -->
+            <div id="saved-addresses"></div>
+
+            <!-- New address form -->
+            <div id="new-address-form">
+              <div class="form-group">
+                <label class="form-label">ชื่อผู้รับ</label>
+                <input type="text" class="form-input" id="addr-name" placeholder="ชื่อ-นามสกุล ผู้รับ" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">เบอร์โทรผู้รับ</label>
+                <input type="tel" class="form-input" id="addr-phone" placeholder="08x-xxx-xxxx" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">ที่อยู่</label>
+                <textarea class="form-textarea" id="addr-address" placeholder="บ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด" required></textarea>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-md);">
+                <div class="form-group">
+                  <label class="form-label">รหัสไปรษณีย์</label>
+                  <input type="text" class="form-input" id="addr-zipcode" placeholder="10xxx" required maxlength="5">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" style="visibility:hidden;">.</label>
+                  <label class="form-check" style="margin-top:8px;">
+                    <input type="checkbox" id="save-address">
+                    <span>บันทึกที่อยู่นี้</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Payment Section -->
+          <div class="checkout-section">
+            <h2 class="checkout-section-title">
+              <span class="icon">🏦</span> ชำระเงิน (โอนเงิน)
+            </h2>
+
+            <div class="bank-info mb-lg">
+              <div class="bank-name">🏦 ธนาคารกสิกรไทย (KBank)</div>
+              <div class="account-number">xxx-x-xxxxx-x</div>
+              <div class="account-name">ชื่อบัญชี NeonShop</div>
+              <div style="margin-top:12px;font-size:0.85rem;color:var(--text-muted);">
+                * กรุณาแก้ไขเลขบัญชีในไฟล์ checkout.html
+              </div>
+            </div>
+
+            <!-- Upload Slip -->
+            <div class="form-group">
+              <label class="form-label">อัปโหลดสลิปโอนเงิน *</label>
+              <div class="file-upload" id="slip-upload-area">
+                <input type="file" id="slip-file" accept="image/*" onchange="previewSlip(this)">
+                <div class="file-upload-icon">📸</div>
+                <div class="file-upload-text">
+                  <span>คลิกเลือก</span> หรือลากไฟล์สลิปมาวางตรงนี้
+                </div>
+                <div class="form-hint">รองรับ JPG, PNG ขนาดไม่เกิน 5MB</div>
+              </div>
+              <div id="slip-preview" class="file-preview hidden"></div>
+            </div>
+
+            <!-- Transfer Time -->
+            <div class="form-group">
+              <label class="form-label">วันเวลาที่โอน *</label>
+              <input type="datetime-local" class="form-input" id="transfer-time" required>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Summary -->
+        <div>
+          <div class="cart-summary">
+            <h3>📋 สรุปคำสั่งซื้อ</h3>
+            <div id="checkout-items"></div>
+            <div class="summary-row summary-total" id="checkout-total"></div>
+            <button class="btn btn-primary btn-full btn-lg mt-lg" id="confirm-btn" onclick="confirmOrder()">
+              ✅ ยืนยันการชำระเงิน
+            </button>
+            <a href="/cart.html" class="btn btn-ghost btn-full mt-sm" style="font-size:0.9rem;">← กลับไปตะกร้า</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-logo">⚡ NeonShop</div>
+        <div class="footer-text">© 2026 NeonShop. All rights reserved.</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/app.js"></script>
+
+  <script>
+    let slipFile = null;
+    let selectedAddressIndex = -1;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Check login
+      auth.onAuthStateChanged(async (user) => {
+        if (!user) {
+          window.location.href = '/login.html?redirect=/checkout.html';
+          return;
+        }
+
+        // Check cart
+        if (Cart.getCount() === 0) {
+          window.location.href = '/cart.html';
+          return;
+        }
+
+        renderOrderSummary();
+        await loadSavedAddresses(user.uid);
+
+        // Set default transfer time to now
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        document.getElementById('transfer-time').value = now.toISOString().slice(0, 16);
+
+        // Pre-fill name if available
+        if (user.displayName) {
+          document.getElementById('addr-name').value = user.displayName;
+        }
+      });
+
+      // Drag and drop for slip upload
+      const uploadArea = document.getElementById('slip-upload-area');
+      uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('drag-over');
+      });
+      uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('drag-over');
+      });
+      uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('drag-over');
+        if (e.dataTransfer.files[0]) {
+          document.getElementById('slip-file').files = e.dataTransfer.files;
+          previewSlip(document.getElementById('slip-file'));
+        }
+      });
+    });
+
+    function renderOrderSummary() {
+      const items = Cart.getItems();
+      const itemsHtml = items.map(item => `
+        <div class="summary-row">
+          <span style="flex:1;">${item.name} (${item.size}) x${item.quantity}</span>
+          <span>฿${App.formatPrice(item.price * item.quantity)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('checkout-items').innerHTML = itemsHtml + `
+        <div class="summary-row">
+          <span>ค่าจัดส่ง</span>
+          <span style="color:var(--success);">ฟรี</span>
+        </div>
+      `;
+
+      document.getElementById('checkout-total').innerHTML = `
+        <span>ยอดรวม</span>
+        <span>฿${App.formatPrice(Cart.getTotal())}</span>
+      `;
+    }
+
+    async function loadSavedAddresses(uid) {
+      try {
+        const customer = await API.getCustomer(uid);
+        if (customer && customer.addresses && customer.addresses.length > 0) {
+          const container = document.getElementById('saved-addresses');
+          container.innerHTML = `
+            <p class="text-sm text-muted mb-md">เลือกที่อยู่ที่เคยบันทึก:</p>
+            ${customer.addresses.map((addr, i) => `
+              <div class="address-card" onclick="selectAddress(${i})" id="addr-card-${i}">
+                <div style="font-weight:600;color:var(--text-white);">${addr.name}</div>
+                <div class="text-sm text-muted">${addr.phone}</div>
+                <div class="text-sm" style="margin-top:4px;color:var(--text-secondary);">${addr.address}, ${addr.zipcode}</div>
+              </div>
+            `).join('')}
+            <button class="btn btn-ghost btn-sm mt-sm" onclick="toggleNewAddress()">
+              + เพิ่มที่อยู่ใหม่
+            </button>
+          `;
+
+          // Store addresses globally
+          window._savedAddresses = customer.addresses;
+
+          // Hide new address form by default
+          document.getElementById('new-address-form').classList.add('hidden');
+
+          // Auto-select first address
+          selectAddress(0);
+        }
+      } catch (e) {
+        console.error('Error loading addresses:', e);
+      }
+    }
+
+    function selectAddress(index) {
+      selectedAddressIndex = index;
+      document.querySelectorAll('.address-card').forEach((card, i) => {
+        card.classList.toggle('selected', i === index);
+      });
+      document.getElementById('new-address-form').classList.add('hidden');
+    }
+
+    function toggleNewAddress() {
+      selectedAddressIndex = -1;
+      document.querySelectorAll('.address-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById('new-address-form').classList.remove('hidden');
+    }
+
+    function previewSlip(input) {
+      const file = input.files[0];
+      if (!file) return;
+
+      if (file.size > 5 * 1024 * 1024) {
+        Toast.error('ไฟล์ใหญ่เกินไป (สูงสุด 5MB)');
+        input.value = '';
+        return;
+      }
+
+      slipFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const preview = document.getElementById('slip-preview');
+        preview.innerHTML = `<img src="${e.target.result}" alt="Payment slip" style="width:100%;border-radius:8px;">`;
+        preview.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+      Toast.success('อัปโหลดสลิปเรียบร้อย');
+    }
+
+    async function confirmOrder() {
+      // Validate
+      if (!slipFile) {
+        Toast.error('กรุณาอัปโหลดสลิปโอนเงิน');
+        return;
+      }
+
+      const transferTime = document.getElementById('transfer-time').value;
+      if (!transferTime) {
+        Toast.error('กรุณาระบุวันเวลาที่โอน');
+        return;
+      }
+
+      // Get address
+      let shippingAddress;
+      if (selectedAddressIndex >= 0 && window._savedAddresses) {
+        shippingAddress = window._savedAddresses[selectedAddressIndex];
+      } else {
+        const name = document.getElementById('addr-name').value.trim();
+        const phone = document.getElementById('addr-phone').value.trim();
+        const address = document.getElementById('addr-address').value.trim();
+        const zipcode = document.getElementById('addr-zipcode').value.trim();
+
+        if (!name || !phone || !address || !zipcode) {
+          Toast.error('กรุณากรอกที่อยู่จัดส่งให้ครบ');
+          return;
+        }
+
+        shippingAddress = { name, phone, address, zipcode };
+
+        // Save address if checked
+        if (document.getElementById('save-address').checked) {
+          try {
+            const customer = await API.getCustomer(Auth.currentUser.uid);
+            const addresses = customer?.addresses || [];
+            addresses.push(shippingAddress);
+            await API.updateCustomer({ uid: Auth.currentUser.uid, addresses });
+          } catch (e) {
+            console.error('Error saving address:', e);
+          }
+        }
+      }
+
+      // Disable button
+      const btn = document.getElementById('confirm-btn');
+      btn.disabled = true;
+      btn.textContent = '⏳ กำลังดำเนินการ...';
+      App.showLoading('กำลังบันทึกคำสั่งซื้อ...');
+
+      try {
+        // Upload slip to Firebase Storage
+        const slipRef = storage.ref(`slips/${Auth.currentUser.uid}/${Date.now()}_${slipFile.name}`);
+        const snapshot = await slipRef.put(slipFile);
+        const slipUrl = await snapshot.ref.getDownloadURL();
+
+        // Create order
+        const result = await API.createOrder({
+          customerUid: Auth.currentUser.uid,
+          items: Cart.getItems(),
+          totalAmount: Cart.getTotal(),
+          shippingAddress: shippingAddress,
+          paymentSlipUrl: slipUrl,
+          transferTime: transferTime
+        });
+
+        // Clear cart
+        Cart.clear();
+
+        // Redirect to success
+        App.hideLoading();
+        window.location.href = `/success.html?orderId=${result.orderId}`;
+      } catch (error) {
+        console.error('Error creating order:', error);
+        App.hideLoading();
+        Toast.error('เกิดข้อผิดพลาด กรุณาลองใหม่');
+        btn.disabled = false;
+        btn.textContent = '✅ ยืนยันการชำระเงิน';
+      }
+    }
+  </script>
+</body>
+</html>

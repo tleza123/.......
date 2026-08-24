@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สั่งซื้อสำเร็จ! — NeonShop</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" href="/assets/logo.jpg" type="image/jpeg">
+</head>
+<body>
+
+  <div class="success-page">
+    <div class="success-content">
+      <div class="success-icon">🎉</div>
+      <h1 class="success-title heading-neon">ยินดีด้วย!</h1>
+      <p class="success-message">
+        คำสั่งซื้อของคุณถูกบันทึกเรียบร้อยแล้ว<br>
+        เราจะตรวจสอบการชำระเงินและจัดส่งสินค้าให้เร็วที่สุด
+      </p>
+
+      <div class="success-order-id" id="order-id">
+        กำลังโหลด...
+      </div>
+
+      <div style="animation:fadeInUp 0.6s ease 0.8s both;">
+        <a href="/" class="btn btn-primary btn-lg" style="margin-right:12px;">
+          🏠 กลับหน้าแรก
+        </a>
+        <a href="/products.html" class="btn btn-secondary btn-lg">
+          🛍️ เลือกซื้อต่อ
+        </a>
+      </div>
+
+      <div style="margin-top:var(--space-2xl);animation:fadeInUp 0.6s ease 1s both;">
+        <div class="card-glass" style="padding:var(--space-xl);text-align:left;max-width:400px;margin:0 auto;">
+          <h3 style="font-size:1rem;margin-bottom:var(--space-md);text-align:center;">📦 ขั้นตอนถัดไป</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="width:32px;height:32px;border-radius:50%;background:rgba(0,212,255,0.1);border:1px solid var(--neon-blue);display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:700;color:var(--neon-blue);flex-shrink:0;">1</span>
+              <span class="text-sm" style="color:var(--text-secondary);">เราตรวจสอบสลิปโอนเงิน</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="width:32px;height:32px;border-radius:50%;background:rgba(0,212,255,0.1);border:1px solid var(--neon-blue);display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:700;color:var(--neon-blue);flex-shrink:0;">2</span>
+              <span class="text-sm" style="color:var(--text-secondary);">จัดเตรียมสินค้าและแพ็คของ</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="width:32px;height:32px;border-radius:50%;background:rgba(0,212,255,0.1);border:1px solid var(--neon-blue);display:flex;align-items:center;justify-content:center;font-size:0.85rem;font-weight:700;color:var(--neon-blue);flex-shrink:0;">3</span>
+              <span class="text-sm" style="color:var(--text-secondary);">จัดส่งสินค้าถึงมือคุณ 🚚</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Show order ID
+      const urlParams = new URLSearchParams(window.location.search);
+      const orderId = urlParams.get('orderId');
+      if (orderId) {
+        document.getElementById('order-id').textContent = `หมายเลขคำสั่งซื้อ: ${orderId}`;
+      } else {
+        document.getElementById('order-id').textContent = 'คำสั่งซื้อสำเร็จ!';
+      }
+
+      // Trigger confetti!
+      App.createConfetti();
+    });
+  </script>
+</body>
+</html>
